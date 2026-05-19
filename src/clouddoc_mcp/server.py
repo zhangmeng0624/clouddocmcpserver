@@ -1,5 +1,6 @@
 import os
 from typing import Annotated
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from fastmcp import FastMCP
@@ -23,6 +24,48 @@ mcp = FastMCP(
 )
 
 _api_client: CloudDocClient | None = None
+
+
+def _require_api_base_url() -> str:
+    base_url = os.getenv("CLOUD_DOC_API_BASE_URL", "").strip().rstrip("/")
+    parsed = urlparse(base_url)
+    if not base_url or parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise RuntimeError(
+            "CLOUD_DOC_API_BASE_URL must be set to a valid http(s) URL, "
+            "for example: https://api.example.com"
+        )
+    os.environ["CLOUD_DOC_API_BASE_URL"] = base_url
+    return base_url
+
+
+def _get_port() -> int:
+    raw_port = os.getenv("MCP_PORT", "8000").strip()
+    try:
+        port = int(raw_port)
+    except ValueError as exc:
+        raise RuntimeError("MCP_PORT must be an integer") from exc
+    if port < 1 or port > 65535:
+        raise RuntimeError("MCP_PORT must be between 1 and 65535")
+    return port
+
+
+def _validate_api_timeout() -> None:
+    raw_timeout = os.getenv("CLOUD_DOC_API_TIMEOUT", "30").strip()
+    try:
+        timeout = float(raw_timeout)
+    except ValueError as exc:
+        raise RuntimeError("CLOUD_DOC_API_TIMEOUT must be a number") from exc
+    if timeout <= 0:
+        raise RuntimeError("CLOUD_DOC_API_TIMEOUT must be greater than 0")
+    os.environ["CLOUD_DOC_API_TIMEOUT"] = str(timeout)
+
+
+def _validate_runtime_config() -> tuple[str, int]:
+    _require_api_base_url()
+    _validate_api_timeout()
+    host = os.getenv("MCP_HOST", "0.0.0.0").strip() or "0.0.0.0"
+    port = _get_port()
+    return host, port
 
 
 def _get_api_client() -> CloudDocClient:
@@ -167,8 +210,7 @@ async def append_cloud_doc_content(
 
 
 def main():
-    host = os.getenv("MCP_HOST", "0.0.0.0")
-    port = int(os.getenv("MCP_PORT", "8000"))
+    host, port = _validate_runtime_config()
     mcp.run(transport="streamable-http", host=host, port=port)
 
 

@@ -29,7 +29,7 @@ class AppendDocResponse(BaseModel):
 class CloudDocClient:
     def __init__(self, base_url: str | None = None, timeout: float = 30.0):
         self.base_url = (base_url or os.getenv("CLOUD_DOC_API_BASE_URL", "")).rstrip("/")
-        self.timeout = timeout
+        self.timeout = float(os.getenv("CLOUD_DOC_API_TIMEOUT", str(timeout)))
         self._http_client: httpx.AsyncClient | None = None
 
     async def _get_http_client(self) -> httpx.AsyncClient:

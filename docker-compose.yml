@@ -1,0 +1,14 @@
+services:
+  clouddoc-mcp-server:
+    build:
+      context: .
+    image: clouddoc-mcp-server:latest
+    container_name: clouddoc-mcp-server
+    env_file:
+      - .env
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: ${MCP_PORT:-8000}
+    ports:
+      - "${MCP_PORT:-8000}:${MCP_PORT:-8000}"
+    restart: unless-stopped
